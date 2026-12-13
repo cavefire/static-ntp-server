@@ -37,15 +37,15 @@ cd static_ntp_server && cargo build --release
 ## Run
 
 ```bash
-sns --time 2026-12-13T14:15:20 -c 192.168.1.50 -c 192.168.1.51 --upstream-server 0.pool.ntp.org
+sns --time 2026-12-13T14:15:20 -c 192.168.1.50 -c 10.0.0.0/24 --upstream-server 0.pool.ntp.org
 ```
 
-| Option                  | Meaning                                                              |
-| ----------------------- | -------------------------------------------------------------------- |
-| `-t, --time`            | Static time, UTC (`YYYY-MM-DDTHH:MM:SS`, optional `Z`)               |
-| `-c, --client`          | Client IP (IPv4 or IPv6) that gets the static time; repeatable       |
-| `-u, --upstream-server` | Upstream NTP server for all other clients (default `0.pool.ntp.org`) |
-| `-p, --port`            | UDP port (default 123, which needs root)                             |
+| Option                  | Meaning                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `-t, --time`            | Static time, UTC (`YYYY-MM-DDTHH:MM:SS`, optional `Z`)                                       |
+| `-c, --client`          | Client IP or subnet (IPv4 or IPv6, e.g. `10.0.0.0/24`) that gets the static time; repeatable |
+| `-u, --upstream-server` | Upstream NTP server for all other clients (default `0.pool.ntp.org`)                         |
+| `-p, --port`            | UDP port (default 123, which needs root)                                                     |
 
 ## Behaviour
 

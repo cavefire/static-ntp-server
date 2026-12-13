@@ -5,12 +5,12 @@ other clients with the time of an upstream NTP server.
 
 ## Options
 
-| Option            | Meaning                                                          |
-| ----------------- | ---------------------------------------------------------------- |
-| `time`            | Fixed time in UTC, `YYYY-MM-DDTHH:MM:SS` (optional trailing `Z`) |
-| `clients`         | IP addresses (IPv4 or IPv6) that get the fixed time              |
-| `upstream_server` | NTP server whose time all other clients get                      |
-| `port`            | UDP port to listen on (default 123)                              |
+| Option            | Meaning                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `time`            | Fixed time in UTC, `YYYY-MM-DDTHH:MM:SS` (optional trailing `Z`)                   |
+| `clients`         | IP addresses or subnets (IPv4 or IPv6, e.g. `10.0.0.0/24`) that get the fixed time |
+| `upstream_server` | NTP server whose time all other clients get                                        |
+| `port`            | UDP port to listen on (default 123)                                                |
 
 Example:
 
@@ -18,7 +18,7 @@ Example:
 time: '2026-12-13T14:15:20'
 clients:
   - 192.168.1.50
-  - 192.168.1.51
+  - 10.0.0.0/24
 upstream_server: 0.pool.ntp.org
 port: 123
 ```

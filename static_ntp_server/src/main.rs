@@ -1,10 +1,91 @@
 use std::net::{IpAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering::Relaxed};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use std::{env, io, process, thread};
+use std::{env, fmt, io, process, thread};
 
 const NTP_UNIX_DELTA: i64 = 2_208_988_800;
 const NS: i64 = 1_000_000_000;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Net {
+    addr: IpAddr,
+    prefix: u8,
+}
+
+impl Net {
+    fn parse(s: &str) -> Option<Net> {
+        let (ip, prefix) = match s.split_once('/') {
+            Some((ip, prefix)) => (ip, Some(prefix)),
+            None => (s, None),
+        };
+        let ip: IpAddr = ip.parse().ok()?;
+        let max = if ip.is_ipv4() { 32 } else { 128 };
+        let prefix = match prefix {
+            Some(p) if p.bytes().all(|b| b.is_ascii_digit()) => p.parse().ok()?,
+            Some(_) => return None,
+            None => max,
+        };
+        if prefix > max {
+            return None;
+        }
+        let canonical = ip.to_canonical();
+        let prefix = match (ip, canonical) {
+            (IpAddr::V6(_), IpAddr::V4(_)) if prefix >= 96 => prefix - 96,
+            (IpAddr::V6(_), IpAddr::V4(_)) => return Some(Net { addr: ip, prefix }.masked()),
+            _ => prefix,
+        };
+        Some(
+            Net {
+                addr: canonical,
+                prefix,
+            }
+            .masked(),
+        )
+    }
+
+    fn bits(ip: IpAddr) -> (u128, u8) {
+        match ip {
+            IpAddr::V4(v4) => (u32::from(v4) as u128, 32),
+            IpAddr::V6(v6) => (u128::from(v6), 128),
+        }
+    }
+
+    fn mask(&self, width: u8) -> u128 {
+        let host = width - self.prefix;
+        if host >= 128 {
+            0
+        } else {
+            (!0u128 >> (128 - width)) & !((1u128 << host) - 1)
+        }
+    }
+
+    fn masked(self) -> Net {
+        let (bits, width) = Net::bits(self.addr);
+        let net = bits & self.mask(width);
+        let addr = match self.addr {
+            IpAddr::V4(_) => IpAddr::V4((net as u32).into()),
+            IpAddr::V6(_) => IpAddr::V6(net.into()),
+        };
+        Net { addr, ..self }
+    }
+
+    fn contains(&self, ip: IpAddr) -> bool {
+        let (net, net_width) = Net::bits(self.addr);
+        let (ip, ip_width) = Net::bits(ip);
+        net_width == ip_width && ip & self.mask(ip_width) == net
+    }
+}
+
+impl fmt::Display for Net {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let (_, width) = Net::bits(self.addr);
+        if self.prefix == width {
+            write!(f, "{}", self.addr)
+        } else {
+            write!(f, "{}/{}", self.addr, self.prefix)
+        }
+    }
+}
 
 static SYNCED: AtomicBool = AtomicBool::new(false);
 static OFFSET_NS: AtomicI64 = AtomicI64::new(0);
@@ -125,7 +206,7 @@ fn die(msg: &str) -> ! {
 
 fn main() {
     let mut static_time = None;
-    let mut clients: Vec<IpAddr> = Vec::new();
+    let mut clients: Vec<Net> = Vec::new();
     let mut upstream = "0.pool.ntp.org".to_string();
     let mut port = 123u16;
 
@@ -139,12 +220,9 @@ fn main() {
             "-t" | "--time" => {
                 static_time = Some(parse_time(&val()).unwrap_or_else(|| die("invalid --time")))
             }
-            "-c" | "--client" => clients.push(
-                val()
-                    .parse::<IpAddr>()
-                    .unwrap_or_else(|_| die("invalid -c IP"))
-                    .to_canonical(),
-            ),
+            "-c" | "--client" => {
+                clients.push(Net::parse(&val()).unwrap_or_else(|| die("invalid -c IP or subnet")))
+            }
             "-u" | "--upstream-server" => upstream = val(),
             "-p" | "--port" => port = val().parse().unwrap_or_else(|_| die("invalid --port")),
             _ => die(&format!("unknown argument {arg}")),
@@ -156,8 +234,13 @@ fn main() {
         .or_else(|_| UdpSocket::bind(("0.0.0.0", port)))
         .unwrap_or_else(|e| die(&format!("cannot bind UDP port {port}: {e}")));
     println!(
-        "sns {} listening on UDP {port}, static clients: {clients:?}, upstream: {upstream}",
-        env!("CARGO_PKG_VERSION")
+        "sns {} listening on UDP {port}, static clients: [{}], upstream: {upstream}",
+        env!("CARGO_PKG_VERSION"),
+        clients
+            .iter()
+            .map(Net::to_string)
+            .collect::<Vec<_>>()
+            .join(", ")
     );
 
     thread::spawn(move || sync_loop(upstream));
@@ -172,7 +255,7 @@ fn main() {
             continue;
         }
         let ip = src.ip().to_canonical();
-        let resp = if clients.contains(&ip) {
+        let resp = if clients.iter().any(|net| net.contains(ip)) {
             println!("{ip} -> static");
             reply(req, static_time, 0, 1, b"LOCL")
         } else if SYNCED.load(Relaxed) {
