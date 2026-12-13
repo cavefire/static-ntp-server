@@ -155,7 +155,10 @@ fn main() {
     let sock = UdpSocket::bind(("::", port))
         .or_else(|_| UdpSocket::bind(("0.0.0.0", port)))
         .unwrap_or_else(|e| die(&format!("cannot bind UDP port {port}: {e}")));
-    println!("listening on UDP {port}, static clients: {clients:?}, upstream: {upstream}");
+    println!(
+        "sns {} listening on UDP {port}, static clients: {clients:?}, upstream: {upstream}",
+        env!("CARGO_PKG_VERSION")
+    );
 
     thread::spawn(move || sync_loop(upstream));
 

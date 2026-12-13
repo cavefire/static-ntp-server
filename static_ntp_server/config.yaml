@@ -2,7 +2,7 @@ name: Static NTP Server
 version: "0.1.0"
 slug: static_ntp_server
 description: NTP server that gives selected clients a fixed time and everyone else the real time
-url: https://github.com/YOUR_USER/static-ntp-server
+url: https://github.com/cavefire/static-ntp-server
 arch:
   - aarch64
   - amd64

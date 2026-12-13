@@ -1,0 +1,39 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: static_ntp_server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test
+
+  addon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add-on linter
+        uses: frenck/action-addon-linter@v2
+        with:
+          path: ./static_ntp_server
+      - name: Versions match
+        run: |
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' static_ntp_server/Cargo.toml | head -1)
+          addon=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' static_ntp_server/config.yaml | head -1)
+          echo "Cargo.toml: $cargo, config.yaml: $addon"
+          [ "$cargo" = "$addon" ] || { echo "::error::static_ntp_server/config.yaml must have the version of Cargo.toml"; exit 1; }

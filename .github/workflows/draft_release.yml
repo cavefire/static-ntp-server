@@ -1,0 +1,154 @@
+name: Generate Draft Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+# Two pushes in quick succession must not leave two drafts behind.
+concurrency:
+  group: draft-release
+  cancel-in-progress: true
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Fetch all tags and history
+
+      - name: Get latest release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Empty when there is no published release yet.
+          latest_tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          echo "Latest release tag: ${latest_tag:-none}"
+          echo "LATEST_TAG=$latest_tag" >> "$GITHUB_ENV"
+
+      - name: Write release notes and the version
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/release_notes.py "$LATEST_TAG" release_notes.md
+
+      - name: Keep the release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release_notes.md
+
+  build:
+    needs: version
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-amd64, target: x86_64-unknown-linux-musl, os: ubuntu-latest, cross: true }
+          - { name: linux-x86, target: i686-unknown-linux-musl, os: ubuntu-latest, cross: true }
+          # Raspberry Pi 3, 4 and 5 with a 64-bit OS.
+          - { name: linux-arm64, target: aarch64-unknown-linux-musl, os: ubuntu-latest, cross: true }
+          # Raspberry Pi 2, 3 and 4 with a 32-bit OS.
+          - { name: linux-armv7, target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, cross: true }
+          # Raspberry Pi 1 and Zero.
+          - { name: linux-armv6, target: arm-unknown-linux-musleabihf, os: ubuntu-latest, cross: true }
+          - { name: windows-amd64, target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { name: macos-amd64, target: x86_64-apple-darwin, os: macos-latest }
+          - { name: macos-arm64, target: aarch64-apple-darwin, os: macos-latest }
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: static_ntp_server
+
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cross
+        if: matrix.cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - name: Set the release version
+        # The executable prints this version when it starts.
+        run: perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml
+
+      - name: Build
+        run: ${{ matrix.cross && 'cross' || 'cargo' }} build --release --target ${{ matrix.target }}
+
+      - name: Package
+        run: |
+          mkdir -p ../dist
+          archive="sns-$VERSION-${{ matrix.name }}"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "../dist/$archive.zip" "./target/${{ matrix.target }}/release/sns.exe"
+          else
+            tar -czf "../dist/$archive.tar.gz" -C "target/${{ matrix.target }}/release" sns
+          fi
+
+      - name: Keep the executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: sns-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Collect the executables and release notes
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum sns-* > SHA256SUMS
+
+      - name: Remove old drafts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Only drafts this workflow made: tagged with a version.
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq '.[] | select(.draft) | select(.tag_name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | .id' \
+          | while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+            done
+
+      - name: Create release draft
+        uses: softprops/action-gh-release@v2
+        with:
+          # Publishing the draft creates this tag.
+          name: 🎉 ${{ needs.version.outputs.version }}
+          tag_name: ${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body_path: dist/release_notes.md
+          files: |
+            dist/sns-*
+            dist/SHA256SUMS
+          draft: true

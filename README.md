@@ -10,6 +10,24 @@ This repository is a Home Assistant add-on repository. In Home Assistant go to
 URL, then install **Static NTP Server** and set its options (see
 [static_ntp_server/DOCS.md](static_ntp_server/DOCS.md)).
 
+## Download
+
+Every [release](https://github.com/cavefire/static-ntp-server/releases) has
+ready-built executables:
+
+| File                  | System                                            |
+| --------------------- | ------------------------------------------------- |
+| `sns-*-linux-amd64`   | Linux, 64-bit Intel/AMD                           |
+| `sns-*-linux-x86`     | Linux, 32-bit Intel/AMD                           |
+| `sns-*-linux-arm64`   | Linux, 64-bit ARM (Raspberry Pi 3/4/5, 64-bit OS) |
+| `sns-*-linux-armv7`   | Linux, 32-bit ARM (Raspberry Pi 2/3/4, 32-bit OS) |
+| `sns-*-linux-armv6`   | Linux, Raspberry Pi 1 and Zero                    |
+| `sns-*-windows-amd64` | Windows, 64-bit                                   |
+| `sns-*-macos-amd64`   | macOS, Intel                                      |
+| `sns-*-macos-arm64`   | macOS, Apple silicon                              |
+
+`SHA256SUMS` holds the checksums of all files.
+
 ## Build standalone
 
 ```bash
