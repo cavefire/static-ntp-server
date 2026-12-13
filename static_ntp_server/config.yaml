@@ -1,0 +1,25 @@
+name: Static NTP Server
+version: "0.1.0"
+slug: static_ntp_server
+description: NTP server that gives selected clients a fixed time and everyone else the real time
+url: https://github.com/YOUR_USER/static-ntp-server
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: services
+boot: auto
+# Host network so the add-on sees the clients' real IP addresses and can use UDP port 123.
+host_network: true
+options:
+  time: "2026-12-13T14:15:20"
+  clients: []
+  upstream_server: 0.pool.ntp.org
+  port: 123
+schema:
+  time: match(^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?$)
+  clients:
+    - str
+  upstream_server: str
+  port: port
