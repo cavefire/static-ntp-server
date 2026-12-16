@@ -41,7 +41,8 @@ fn main() {
             continue;
         };
         let req = &buf[..n];
-        if n < 48 || req[0] & 7 != 3 {
+        // Accept client mode (3) and symmetric active mode (1).
+        if n < 48 || !matches!(req[0] & 7, 1 | 3) {
             continue;
         }
         let ip = src.ip().to_canonical();
