@@ -56,6 +56,9 @@ sns --time 2026-12-13T14:15:20 -c 192.168.1.50 -c 10.0.0.0/24 --upstream-server 
   answers with local clock + offset at stratum upstream+1. Until the first
   successful sync, replies carry LI=3 / stratum 16 ("unsynchronized"), so
   clients ignore them.
+- **Modes:** client requests (mode 3) get a server reply (mode 4). Symmetric
+  active requests (mode 1), as sent by e.g. Bose speakers with NTPv1, get a
+  symmetric passive reply (mode 2). The reply keeps the request's version.
 
 Note: ntpd/chrony refuse to step the clock by large amounts by default (panic
 threshold). A client given a time far from its own may need e.g.

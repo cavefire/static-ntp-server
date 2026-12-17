@@ -1,5 +1,5 @@
 name: Static NTP Server
-version: '0.1.0'
+version: "0.1.2"
 slug: static_ntp_server
 description: NTP server that gives selected clients a fixed time and everyone else the real time
 url: https://github.com/cavefire/static-ntp-server

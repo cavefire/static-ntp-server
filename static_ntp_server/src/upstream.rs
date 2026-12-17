@@ -52,7 +52,7 @@ pub fn sync_loop(host: String) {
         match query_upstream(&host) {
             Ok((offset, stratum)) => {
                 if !SYNCED.load(Relaxed) {
-                    println!(
+                    log!(
                         "synced with {host}: stratum {stratum}, offset {:+.6} s",
                         offset as f64 / 1e9
                     );
@@ -63,7 +63,7 @@ pub fn sync_loop(host: String) {
                 thread::sleep(Duration::from_secs(64));
             }
             Err(e) => {
-                eprintln!("upstream {host}: {e}");
+                log_err!("upstream {host}: {e}");
                 thread::sleep(Duration::from_secs(5));
             }
         }

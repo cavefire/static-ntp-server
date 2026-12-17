@@ -26,6 +26,9 @@ port: 123
 The add-on uses the host network, so point your clients at the Home Assistant
 host's IP address. Nothing else on the host may already listen on UDP port 123.
 
+The server answers client-mode requests (mode 3) and symmetric active requests
+(mode 1). Some devices, e.g. Bose speakers, send NTPv1 symmetric active requests.
+
 Most NTP clients (ntpd, chrony) won't jump the clock by a large amount by
 default. A client given a time far from its own may need e.g. `ntpd -g`,
 `sntp -S` or chrony's `makestep` to accept it.
