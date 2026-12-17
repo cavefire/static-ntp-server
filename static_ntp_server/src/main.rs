@@ -1,3 +1,17 @@
+/// Prints a line to stdout, prefixed with the current UTC time.
+macro_rules! log {
+    ($($arg:tt)*) => {
+        println!("{} {}", crate::time::format_utc(crate::time::now_ns()), format_args!($($arg)*))
+    };
+}
+
+/// Prints a line to stderr, prefixed with the current UTC time.
+macro_rules! log_err {
+    ($($arg:tt)*) => {
+        eprintln!("{} {}", crate::time::format_utc(crate::time::now_ns()), format_args!($($arg)*))
+    };
+}
+
 mod cli;
 mod net;
 mod ntp;
@@ -23,7 +37,7 @@ fn main() {
     let sock = UdpSocket::bind(("::", port))
         .or_else(|_| UdpSocket::bind(("0.0.0.0", port)))
         .unwrap_or_else(|e| die(&format!("cannot bind UDP port {port}: {e}")));
-    println!(
+    log!(
         "sns {} listening on UDP {port}, static clients: [{}], upstream: {upstream}",
         env!("CARGO_PKG_VERSION"),
         clients
@@ -47,13 +61,13 @@ fn main() {
         }
         let ip = src.ip().to_canonical();
         let resp = if clients.iter().any(|net| net.contains(ip)) {
-            println!("{ip} -> static");
+            log!("{ip} -> static");
             reply(req, static_time, 0, 1, b"LOCL")
         } else if let Some((offset, stratum)) = upstream::synced() {
-            println!("{ip} -> upstream");
+            log!("{ip} -> upstream");
             reply(req, now_ns() + offset, 0, stratum + 1, b"\0\0\0\0")
         } else {
-            println!("{ip} -> not synced yet");
+            log!("{ip} -> not synced yet");
             reply(req, now_ns(), 3, 16, b"INIT")
         };
         let _ = sock.send_to(&resp, src);
